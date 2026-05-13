@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<title>if-then-else</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: 'Georgia', 'Times New Roman', serif;
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── CAMERA ── */
+  #video {
+    position: fixed;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    z-index: 1;
+  }
+
+  /* ── SUBTLE VIGNETTE ── */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: radial-gradient(ellipse at center,
+      transparent 40%,
+      rgba(0,0,0,0.35) 100%);
+    pointer-events: none;
+  }
+
+  /* ── SUBTITLE CONTAINER ── */
+  #subtitle-wrap {
+    position: fixed;
+    bottom: 0;
+    left: 0; right: 0;
+    z-index: 10;
+    padding: 0 0 env(safe-area-inset-bottom, 0);
+  }
+
+  #subtitle {
+    display: block;
+    width: 100%;
+    padding: 18px 28px 28px;
+    background: linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.0) 100%);
+    color: #fff;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(15px, 4.2vw, 22px);
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-shadow:
+      0 1px 4px rgba(0,0,0,0.9),
+      0 0 12px rgba(0,0,0,0.6);
+    min-height: 80px;
+
+    /* fade transitions */
+    opacity: 1;
+    transition: opacity 0.7s ease;
+  }
+
+  #subtitle.fade-out { opacity: 0; }
+  #subtitle.fade-in  { opacity: 1; }
+
+  /* ── START SCREEN ── */
+  #start-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #0a0a0a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 40px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #start-screen .title {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(28px, 8vw, 52px);
+    font-weight: 400;
+    color: #f0f0ec;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+    font-style: italic;
+  }
+
+  #start-screen .year {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(11px, 3vw, 14px);
+    color: #666;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+
+  #start-screen .materials {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(10px, 2.8vw, 13px);
+    color: #444;
+    letter-spacing: 0.08em;
+    text-align: center;
+    line-height: 1.8;
+    margin-bottom: 56px;
+    font-style: italic;
+  }
+
+  #start-screen .tap-prompt {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: clamp(12px, 3.5vw, 16px);
+    color: #888;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  #start-screen .rule {
+    width: 40px;
+    height: 1px;
+    background: #333;
+    margin: 32px auto;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  #start-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+  }
+
+  /* ── TITLE OVERLAY (top left, always visible) ── */
+  #title-tag {
+    position: fixed;
+    top: env(safe-area-inset-top, 16px);
+    left: 0; right: 0;
+    z-index: 9;
+    padding: 20px 24px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease 0.5s;
+  }
+
+  #title-tag.visible { opacity: 1; }
+
+  #title-tag .work-title {
+    font-family: 'Georgia', serif;
+    font-size: clamp(10px, 2.8vw, 13px);
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 0.12em;
+    font-style: italic;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  }
+
+  /* ── SENTENCE COUNTER (tiny, unobtrusive) ── */
+  #counter {
+    position: fixed;
+    bottom: env(safe-area-inset-bottom, 10px);
+    right: 16px;
+    z-index: 11;
+    font-family: 'Georgia', serif;
+    font-size: 9px;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 0.1em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s ease 0.5s;
+  }
+  #counter.visible { opacity: 1; }
+
+  /* ── NO CAMERA FALLBACK ── */
+  #no-camera {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    background: #0d0d0d;
+    display: none;
+  }
+
+  /* ── PERMISSION ERROR ── */
+  #cam-error {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: #0a0a0a;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    gap: 20px;
+  }
+
+  #cam-error p {
+    font-family: 'Georgia', serif;
+    font-size: 15px;
+    color: #777;
+    text-align: center;
+    line-height: 1.7;
+    font-style: italic;
+  }
+
+  #cam-error .retry {
+    margin-top: 20px;
+    font-family: 'Georgia', serif;
+    font-size: 12px;
+    color: #555;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid #333;
+    padding: 12px 28px;
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
+</head>
+<body>
+
+<!-- Start screen -->
+<div id="start-screen">
+  <div class="title">if-then-else</div>
+  <div class="year">2011 · SAMMA</div>
+  <div class="rule"></div>
+  <div class="materials">
+    steel · nipple cover · jar opener<br>
+    plastic tie · artificial grass<br>
+    rubber gasket · filter mesh
+  </div>
+  <div class="tap-prompt">tap to begin</div>
+</div>
+
+<!-- Camera error -->
+<div id="cam-error">
+  <p>Camera access is needed<br>to activate the sculpture.</p>
+  <p style="font-size:12px; color:#444;">Allow camera in your browser settings,<br>then tap to try again.</p>
+  <div class="retry" onclick="startCamera()">try again</div>
+</div>
+
+<!-- Camera feed -->
+<video id="video" autoplay playsinline muted></video>
+
+<!-- Vignette -->
+<div id="vignette"></div>
+
+<!-- Title overlay -->
+<div id="title-tag">
+  <span class="work-title">if-then-else · 2011</span>
+</div>
+
+<!-- Subtitle -->
+<div id="subtitle-wrap">
+  <span id="subtitle"></span>
+</div>
+
+<!-- Counter -->
+<div id="counter" id="counter"></div>
+
+<script>
+const SENTENCES = [
+  "The hokey stilted grass dribbles the frond above the dribble.",
+  "The standoff restrains the grip under the tie.",
+  "A seal varnishes the tip alongside the grommet.",
+  "A seal fixes the cover above the plume.",
+  "The fine strain coats the dribble beside the trickle.",
+  "A woven undoes the nipple cover beneath the tuft.",
+  "The cord links the crosstie past the modesty, pliant past the holdfast.",
+  "The grommet restrains the cord, the cord tracks the ring.",
+  "A worn remover pries the seal alongside the holdfast.",
+  "The percolate trickles the grip beside the cord, dire beneath the crest.",
+  "A viscous tips the splice across the pasty.",
+  "The ring holds the weave past the modesty, fictile near the splice.",
+  "A contrived crest stilts the tip across the gasket.",
+  "The holdfast lashes the plume across the remover.",
+  "A stilted crest cinches the strain alongside the ring.",
+  "The lashing splices the standoff, the bond links the tie.",
+  "A frond tilts the seal against the nipple cover.",
+  "The fictile patch trickles the washer past the cord.",
+  "The washer tracks the splice above the cover, woven against the grip.",
+  "The ring varnishes the grip, the holdfast, beneath the tuft.",
+  "A holdfast tracks the opener above the crosstie, worn under the cachet.",
+  "The seal fixes the weave beneath the splice.",
+  "A nipple cover coats the sleeper alongside the bond, loose above the standoff.",
+  "The percolate weaves the breast petal, the cachet, through the sleeper.",
+  "A past-its-best coats the modesty under the frond.",
+  "The past-its-best untier undoes the opener beside the dribble.",
+  "seeps the gasket through the patch, hokey near the artificial blade.",
+  "The thin filtrate crests the lashing under the cover.",
+  "A rigid loosens the tie past the release.",
+  "loosens the patch beneath the strain, sieved near the ring.",
+  "The mesh strains the holdfast, the nipple cover, beneath the tie.",
+  "A inorganic stilted grass crosses the mesh across the trickle, pastelike against the weave, permeable across the sleeper.",
+  "A release withdraws the lashing, the stilted grass, through the trickle.",
+  "The hokey stilted grass percolates the untier above the opener, spent across the trickle, flush across the remover.",
+  "A weave fastens the seal, the cachet percolates the weave.",
+  "The grip erases the filtrate under the no-good.",
+  "A tie tips the stilted grass, the crest cinches the cord.",
+  "A fictile pries the ring beneath the untier.",
+  "The untier undoes the frond alongside the cover.",
+  "A cord links the cord above the cord.",
+  "The frond stilts the splice, the opener, near the opener.",
+  "A lashing lashes the release above the ring.",
+  "The woven erases the grip past the splice.",
+  "A bond tethers the release under the sleeper.",
+  "A dribble strains the strain, the mesh percolates the mesh.",
+  "The snug ring percolates the pasty near the percolate.",
+  "The tip tips the dribble, the opener, across the patch.",
+  "A pastelike erases the gasket across the trickle.",
+  "The crest sways the weave beside the bond.",
+  "A knotted dribbles the artificial blade alongside the mesh.",
+  "A dribble dribbles the bond, the washer, alongside the tip.",
+  "A pastelike loosens the remover beneath the mesh.",
+  "The tip tilts the mesh, the no-good, alongside the seal.",
+  "A modesty coats the patch beside the opener, dire beneath the patch.",
+  "The ring seals the pasty beside the stilted grass.",
+  "The stilted tilts the grip across the splice.",
+  "A stilted sways the dribble alongside the eraser.",
+  "A slack bond seeps the cover beneath the crosstie.",
+  "A release loosens the cachet beside the cachet, taut through the remover.",
+  "The tip sways the patch above the tie.",
+  "seeps the crosstie above the gasket, dire near the tuft.",
+  "The grommet varnishes the cord across the remover.",
+  "A hokey links the untier against the trickle.",
+  "The slack hides the untier beside the opener.",
+  "The cover covers the frond against the dribble.",
+  "A fictile tip crosses the opener beneath the seal.",
+  "The slack splice seeps the strain under the bond, loose above the remover, taut above the remover.",
+  "A remover undoes the eraser, the trickle, alongside the cover.",
+  "The seal fastens the release near the sleeper.",
+  "A tip tips the grommet under the frond, loose above the plume.",
+  "The breast petal conceals the untier, the washer, past the untier.",
+  "The stilted grass drifts the tip under the filtrate, snug past the strain.",
+  "A plume enshrouds the modesty, the cover stilts the stilted grass.",
+  "The nipple cover coats the crest past the strain.",
+  "A mesh weaves the breast petal, the frond, under the untier.",
+  "The weave weaves the filtrate, the filtrate weaves the dribble.",
+  "The pliant bond withdraws the lashing against the pastelike.",
+  "A crosstie forges the percolate, the cover, beside the tuft.",
+  "erases the percolate through the trickle, past-its-best near the percolate.",
+  "A crosstie lashes the cord, the plume, through the untier.",
+  "A dire release hides the gasket under the crosstie.",
+  "A thin trickle grazes the sleeper across the cover.",
+  "The grommet closes the tuft, the cachet, beside the sleeper.",
+  "A no-good grips the cover beside the modesty.",
+  "A pliant lashing cinches the dribble across the dribble.",
+  "The cachet coats the pasty against the trickle.",
+  "The past-its-best opener stilts the pasty past the untier, taut through the tuft, fictile under the remover.",
+  "The remover seals the ring, the washer removes the grip.",
+  "A woven forges the breast petal against the tip.",
+  "A sieved dribble crests the crosstie above the tuft, no-good beside the sleeper, contrived against the seal.",
+  "The grip removes the dribble near the trickle.",
+  "A tight splices the stilted grass past the crosstie.",
+  "The rigid lashes the grip alongside the standoff.",
+  "A filtrate weaves the standoff across the opener, no-good beside the filtrate.",
+  "The sleeper splices the opener, the seal, alongside the splice.",
+  "A weave strains the crosstie alongside the splice.",
+  "Artificial grass enshrouds the no-good near the filtrate.",
+  "The trickle tilts the nipple cover past the standoff.",
+  "A plume suspends the grommet beside the tag.",
+  "The stilted grass percolates through the gasket.",
+  "A cachet coats the blade near the filtrate.",
+  "A tilt removes the seal past the cord.",
+  "The weave weaves the filtrate, the filtrate weaves the dribble."
+];
+
+// Shuffle preserving first sentence
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let sentences = shuffle(SENTENCES);
+let idx = 0;
+let intervalId = null;
+const INTERVAL = 9000; // 9 seconds
+
+const subtitleEl = document.getElementById('subtitle');
+const counterEl  = document.getElementById('counter');
+const titleTag   = document.getElementById('title-tag');
+const startScreen = document.getElementById('start-screen');
+const camError   = document.getElementById('cam-error');
+const video      = document.getElementById('video');
+
+function showSentence() {
+  subtitleEl.classList.add('fade-out');
+  setTimeout(() => {
+    subtitleEl.textContent = sentences[idx];
+    counterEl.textContent  = String(idx + 1).padStart(3, '0');
+    subtitleEl.classList.remove('fade-out');
+    idx = (idx + 1) % sentences.length;
+    // reshuffle when we loop
+    if (idx === 0) sentences = shuffle(SENTENCES);
+  }, 700);
+}
+
+async function startCamera() {
+  camError.style.display = 'none';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width:  { ideal: 1920 },
+        height: { ideal: 1080 }
+      },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    beginExperience();
+  } catch (err) {
+    console.warn('Camera error:', err);
+    // Show app without camera — dark background, sentences still run
+    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      camError.style.display = 'flex';
+    } else {
+      beginExperience(); // run without camera
+    }
+  }
+}
+
+function beginExperience() {
+  startScreen.classList.add('hidden');
+  titleTag.classList.add('visible');
+  counterEl.classList.add('visible');
+
+  setTimeout(() => {
+    showSentence();
+    intervalId = setInterval(showSentence, INTERVAL);
+  }, 800);
+}
+
+// Tap start screen
+startScreen.addEventListener('click', startCamera);
+startScreen.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  startCamera();
+});
+
+// Prevent double-tap zoom
+document.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+let lastTap = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTap < 300) e.preventDefault();
+  lastTap = now;
+}, { passive: false });
+
+// Keep screen awake (Wake Lock API where supported)
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch (_) {}
+}
+requestWakeLock();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestWakeLock();
+});
+</script>
+</body>
+</html>
